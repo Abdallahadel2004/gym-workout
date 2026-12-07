@@ -1,0 +1,17 @@
+{
+  "name": "Ironlog",
+  "short_name": "Ironlog",
+  "description": "Personal black-UI gym tracker and 880-exercise machine directory",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#09090B",
+  "theme_color": "#09090B",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import {
   BookmarkPlus,
   Check,
+  ChevronDown,
+  ChevronUp,
   Cpu,
   Dumbbell,
   Minus,
@@ -167,6 +169,15 @@ export function ActiveSessionView({
   onInspectExercise,
 }: ActiveSessionViewProps) {
   const [stopwatchOpen, setStopwatchOpen] = useState(false);
+  const [collapsedExercises, setCollapsedExercises] = useState<
+    Record<string, boolean>
+  >({});
+  const toggleExerciseCollapsed = (exerciseItemId: string) => {
+    setCollapsedExercises((prev) => ({
+      ...prev,
+      [exerciseItemId]: !prev[exerciseItemId],
+    }));
+  };
   const [finishConfirmOpen, setFinishConfirmOpen] = useState(false);
   const [splitSavedBanner, setSplitSavedBanner] = useState(false);
   const [undoStack, setUndoStack] = useState<
@@ -687,6 +698,8 @@ export function ActiveSessionView({
           const meta = exercisesById.get(item.exerciseId);
           if (!meta) return null;
           const lastSets = lastPerformance.get(item.exerciseId);
+          const isCollapsed = Boolean(collapsedExercises[item.id]);
+          const itemCompletedSets = item.sets.filter((s) => s.completed).length;
 
           return (
             <div
@@ -713,6 +726,11 @@ export function ActiveSessionView({
                     <div className="workout-station">
                       <Cpu size={13} strokeWidth={1.5} />
                       <span>{meta.station}</span>
+                      {isCollapsed && (
+                        <span className="mono">
+                          · {itemCompletedSets}/{item.sets.length} done
+                        </span>
+                      )}
                     </div>
                   </div>
                 </button>
@@ -774,6 +792,22 @@ export function ActiveSessionView({
                   <button
                     type="button"
                     className="btn btn-ghost btn-icon"
+                    aria-label={
+                      isCollapsed ? `Show ${meta.name}` : `Collapse ${meta.name}`
+                    }
+                    aria-expanded={!isCollapsed}
+                    title={isCollapsed ? 'Show exercise' : 'Collapse exercise'}
+                    onClick={() => toggleExerciseCollapsed(item.id)}
+                  >
+                    {isCollapsed ? (
+                      <ChevronDown size={16} strokeWidth={1.6} />
+                    ) : (
+                      <ChevronUp size={16} strokeWidth={1.6} />
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-icon"
                     aria-label={`Remove ${meta.name}`}
                     onClick={() => {
                       pushUndo(`Removed ${meta.name}`, session);
@@ -788,9 +822,11 @@ export function ActiveSessionView({
                 </div>
               </div>
 
+              {!isCollapsed && (
+                <>
               <input
-                className="input input-sm"
-                aria-label={`Machine setup note for ${meta.name}`}
+                  className="input input-sm"
+                  aria-label={`Machine setup note for ${meta.name}`}
                 placeholder="Machine setup note (seat pin, pulley height...)"
                 value={machineNotes[item.exerciseId] ?? ''}
                 onChange={(e) =>
@@ -958,6 +994,8 @@ export function ActiveSessionView({
                   </button>
                 )}
               </div>
+                </>
+              )}
             </div>
           );
         })

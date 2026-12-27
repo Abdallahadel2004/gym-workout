@@ -244,6 +244,32 @@ export function isNewSetPR(
   return false;
 }
 
+export type SetCelebration = 'pr' | 'below-last' | null;
+
+/**
+ * Decide which popup a just-completed set earns.
+ * A new personal record wins. Otherwise the set is compared with the
+ * same-numbered set from the last time this exercise was performed
+ * (falling back to that session's last set): strictly less weight, or
+ * the same weight for fewer reps, counts as below last time.
+ */
+export function getSetCelebration(
+  weightKg: number,
+  reps: number,
+  priorBest: ExerciseBest | undefined,
+  lastSets: readonly SessionSet[] | undefined,
+  setIndex: number,
+): SetCelebration {
+  if (weightKg <= 0 || reps <= 0) return null;
+  if (isNewSetPR(weightKg, reps, priorBest)) return 'pr';
+  if (!lastSets || lastSets.length === 0) return null;
+  const last = lastSets[Math.min(setIndex, lastSets.length - 1)];
+  if (!last || last.weightKg <= 0 || last.reps <= 0) return null;
+  if (weightKg < last.weightKg) return 'below-last';
+  if (weightKg === last.weightKg && reps < last.reps) return 'below-last';
+  return null;
+}
+
 export function getBestPriorForActiveSet(
   exerciseId: string,
   currentSetId: string,

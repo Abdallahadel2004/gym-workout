@@ -9,6 +9,7 @@ import {
   createDefaultState,
   formatClock,
   getSessionElapsedMs,
+  getSetCelebration,
   isNewSetPR,
   parseBackupJson,
   pauseSession,
@@ -301,6 +302,31 @@ describe('stats, PRs & backup validation', () => {
     assert.equal(isNewSetPR(120, 8, legPressBest), false);
     assert.equal(isNewSetPR(120, 10, legPressBest), true);
   });
+  it('celebrates a PR and flags a set below last time', () => {
+    const best = {
+      exerciseId: 'Leg_Press',
+      maxWeightKg: 120,
+      repsAtMaxWeight: 8,
+      est1RmKg: 152,
+      achievedAt: '2026-11-30T10:45:00',
+    };
+    const lastSets = [
+      { id: 'l1', weightKg: 100, reps: 10, completed: true },
+      { id: 'l2', weightKg: 120, reps: 8, completed: true },
+    ];
+    // New PR wins, even though it is also above last time.
+    assert.equal(getSetCelebration(125, 6, best, lastSets, 1), 'pr');
+    assert.equal(getSetCelebration(120, 10, best, lastSets, 1), 'pr');
+    // Less weight than the same set last time, or same weight fewer reps.
+    assert.equal(getSetCelebration(90, 10, best, lastSets, 0), 'below-last');
+    assert.equal(getSetCelebration(100, 8, best, lastSets, 0), 'below-last');
+    // Matching last time is neither a PR nor below it.
+    assert.equal(getSetCelebration(100, 10, best, lastSets, 0), null);
+    // No history at all: first logged set is a PR, empty sets are ignored.
+    assert.equal(getSetCelebration(60, 10, undefined, undefined, 0), 'pr');
+    assert.equal(getSetCelebration(0, 10, best, lastSets, 0), null);
+  });
+
 
   it('rejects invalid backup JSON and accepts valid backup payloads', () => {
     assert.throws(() => parseBackupJson('not json'));

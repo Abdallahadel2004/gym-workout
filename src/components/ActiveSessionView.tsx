@@ -23,6 +23,7 @@ import {
   formatVolume,
   formatWeightNumber,
   getBestPriorForActiveSet,
+  getSetCelebration,
   getSessionElapsedMs,
   isNewSetPR,
   kgToUnit,
@@ -32,7 +33,7 @@ import {
   toggleSessionSet,
   unitToKg,
 } from '../lib/gym.ts';
-import type { ExerciseBest } from '../lib/gym.ts';
+import type { ExerciseBest, SetCelebration } from '../lib/gym.ts';
 import type {
   ActiveSession,
   Exercise,
@@ -185,11 +186,34 @@ export function ActiveSessionView({
   >([]);
   const [recentUndoLabel, setRecentUndoLabel] = useState<string | null>(null);
   const undoTimerRef = useRef<number | null>(null);
+  const [celebration, setCelebration] = useState<{
+    kind: Exclude<SetCelebration, null>;
+    id: number;
+    detail: string;
+  } | null>(null);
+  const celebrationTimerRef = useRef<number | null>(null);
+
+  const showCelebration = (
+    kind: Exclude<SetCelebration, null>,
+    detail: string,
+  ) => {
+    if (celebrationTimerRef.current !== null) {
+      window.clearTimeout(celebrationTimerRef.current);
+    }
+    setCelebration({ kind, id: Date.now(), detail });
+    celebrationTimerRef.current = window.setTimeout(() => {
+      setCelebration(null);
+      celebrationTimerRef.current = null;
+    }, 2600);
+  };
 
   useEffect(() => {
     return () => {
       if (undoTimerRef.current !== null) {
         window.clearTimeout(undoTimerRef.current);
+      }
+      if (celebrationTimerRef.current !== null) {
+        window.clearTimeout(celebrationTimerRef.current);
       }
     };
   }, []);
@@ -333,6 +357,33 @@ export function ActiveSessionView({
     } else {
       setRecentUndoLabel(null);
       triggerTapFeedback('undo');
+    }
+    if (!wasCompleted) {
+      const item = session.exercises.find((ex) => ex.id === exerciseItemId);
+      const setIndex = item?.sets.findIndex((s) => s.id === setId) ?? -1;
+      const set = setIndex >= 0 ? item?.sets[setIndex] : undefined;
+      if (item && set) {
+        const kind = getSetCelebration(
+          set.weightKg,
+          set.reps,
+          getBestPriorForActiveSet(
+            item.exerciseId,
+            set.id,
+            session.exercises,
+            historyBestMap,
+          ),
+          lastPerformance.get(item.exerciseId),
+          setIndex,
+        );
+        if (kind) {
+          const exerciseName =
+            exercisesById.get(item.exerciseId)?.name ?? 'New set';
+          showCelebration(
+            kind,
+            `${exerciseName} · ${formatWeightNumber(set.weightKg, unit)} ${unit} × ${set.reps}`,
+          );
+        }
+      }
     }
     onUpdateSession((prev) =>
       toggleSessionSet(
@@ -1009,6 +1060,33 @@ export function ActiveSessionView({
         <Plus size={16} strokeWidth={1.6} />
         <span>Add more workouts from catalog</span>
       </button>
+
+      {celebration && (
+        <div
+          className="celebration-backdrop"
+          role="status"
+          aria-live="polite"
+          onClick={() => setCelebration(null)}
+        >
+          <div
+            key={celebration.id}
+            className={`celebration-pop celebration-pop--${celebration.kind}`}
+          >
+            <div className="celebration-emoji" aria-hidden="true">
+              {celebration.kind === 'pr' ? '🏆' : '😤'}
+            </div>
+            <div className="celebration-title" dir="rtl" lang="ar">
+              {celebration.kind === 'pr' ? 'فحل قوي' : 'علق قوي'}
+            </div>
+            <div className="celebration-detail">{celebration.detail}</div>
+            <div className="celebration-subtitle">
+              {celebration.kind === 'pr'
+                ? 'New personal record!'
+                : 'Less than last time — next set, take it back.'}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Finish / Stopper Summary Modal */}
       {finishConfirmOpen && (
